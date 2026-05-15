@@ -93,3 +93,16 @@ export async function getTodayLogsForClient(
   if (error) throw error;
   return (data as WorkoutLog[]) ?? [];
 }
+
+// Para el dashboard del admin: cuántos clientes distintos registraron al
+// menos un workout_log entre las 00:00 y las 24:00 de hoy (hora local).
+export async function getActiveClientsTodayCount(): Promise<number> {
+  const { start, end } = todayRange();
+  const { data, error } = await supabase
+    .from("workout_logs")
+    .select("client_id")
+    .gte("performed_at", start)
+    .lt("performed_at", end);
+  if (error) throw error;
+  return new Set((data ?? []).map((r: { client_id: string }) => r.client_id)).size;
+}

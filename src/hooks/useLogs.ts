@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createWorkoutLog,
   deleteWorkoutLog,
+  getActiveClientsTodayCount,
   getExerciseHistory,
   getTodayLog,
   getTodayLogsForClient,
@@ -55,6 +56,15 @@ export function useExerciseHistory(
     queryKey: ["workout-log", "history", clientId, routineExerciseId],
     queryFn: () => getExerciseHistory(clientId!, routineExerciseId!),
     enabled: !!clientId && !!routineExerciseId,
+  });
+}
+
+export function useActiveClientsTodayCount() {
+  return useQuery({
+    queryKey: ["workout-log", "active-clients-today"],
+    queryFn: getActiveClientsTodayCount,
+    // Refresca cada vez que se vuelve a la pantalla.
+    staleTime: 60 * 1000,
   });
 }
 

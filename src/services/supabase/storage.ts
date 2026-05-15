@@ -29,3 +29,8 @@ export async function getSignedVideoUrl(path: string, expiresIn = 3600) {
   if (error) throw error;
   return data.signedUrl;
 }
+
+export async function deleteExerciseVideo(path: string) {
+  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+  if (error) throw error;
+}

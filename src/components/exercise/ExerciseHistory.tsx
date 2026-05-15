@@ -9,30 +9,53 @@ type Props = {
   routineExerciseId: string | undefined;
 };
 
-const SHORT_DATE = new Intl.DateTimeFormat("es-MX", {
-  day: "2-digit",
-  month: "short",
-});
 const LONG_DATE = new Intl.DateTimeFormat("es-MX", {
   weekday: "short",
   day: "2-digit",
   month: "short",
 });
+const DAY = new Intl.DateTimeFormat("es-MX", { day: "2-digit" });
+
+const TIMELINE_DAYS = 14;
+
+function localDateKey(iso: string | Date) {
+  const d = typeof iso === "string" ? new Date(iso) : iso;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
+}
+
+type Cell = { date: Date; log: WorkoutLog | null };
+
+function buildTimeline(logs: WorkoutLog[], days: number): Cell[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const byKey = new Map<string, WorkoutLog>();
+  for (const l of logs) byKey.set(localDateKey(l.performed_at), l);
+
+  const cells: Cell[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    cells.push({ date: d, log: byKey.get(localDateKey(d)) ?? null });
+  }
+  return cells;
+}
 
 export function ExerciseHistory({ clientId, routineExerciseId }: Props) {
   const { data, isLoading } = useExerciseHistory(clientId, routineExerciseId);
 
-  const { chartLogs, stats } = useMemo(() => {
+  const { timeline, stats } = useMemo(() => {
     const logs = data ?? [];
-    // Para la gráfica usamos los últimos 10 cronológicamente (ascendentes).
-    const last = logs.slice(0, 10).slice().reverse();
     const weights = logs
       .map((l) => l.weight_used)
       .filter((w): w is number => w != null);
+    const cells = buildTimeline(logs, TIMELINE_DAYS);
     return {
-      chartLogs: last,
+      timeline: cells,
       stats: {
         sessions: logs.length,
+        withWeight: weights.length,
         maxWeight: weights.length ? Math.max(...weights) : null,
         avgWeight:
           weights.length
@@ -64,6 +87,9 @@ export function ExerciseHistory({ clientId, routineExerciseId }: Props) {
     );
   }
 
+  const maxForChart = stats.maxWeight ?? 1;
+  const trainedDays = timeline.filter((c) => c.log).length;
+
   return (
     <View className="gap-3">
       <Card>
@@ -83,14 +109,63 @@ export function ExerciseHistory({ clientId, routineExerciseId }: Props) {
         </View>
       </Card>
 
-      {stats.maxWeight != null && (
-        <Card>
-          <Text className="text-text-muted text-xs uppercase tracking-widest font-bold mb-3">
-            Evolución de peso (últimas {chartLogs.length})
+      <Card>
+        <View className="flex-row items-baseline justify-between mb-3">
+          <Text className="text-text-muted text-xs uppercase tracking-widest font-bold">
+            Últimos {TIMELINE_DAYS} días
           </Text>
-          <WeightChart logs={chartLogs} maxWeight={stats.maxWeight} />
-        </Card>
-      )}
+          <Text className="text-text-muted text-xs">
+            {trainedDays} / {TIMELINE_DAYS} entrenados
+          </Text>
+        </View>
+
+        <View className="flex-row items-end h-32 gap-1">
+          {timeline.map((c) => {
+            const isToday = localDateKey(c.date) === localDateKey(new Date());
+            const dateLabel = DAY.format(c.date);
+            if (!c.log) {
+              // No entrenó ese día.
+              return (
+                <Cell
+                  key={c.date.toISOString()}
+                  dateLabel={dateLabel}
+                  isToday={isToday}
+                  variant="skipped"
+                />
+              );
+            }
+            if (c.log.weight_used == null) {
+              // Entrenó sin registrar peso.
+              return (
+                <Cell
+                  key={c.date.toISOString()}
+                  dateLabel={dateLabel}
+                  isToday={isToday}
+                  variant="noWeight"
+                />
+              );
+            }
+            const ratio = c.log.weight_used / maxForChart;
+            return (
+              <Cell
+                key={c.date.toISOString()}
+                dateLabel={dateLabel}
+                isToday={isToday}
+                variant="weight"
+                value={c.log.weight_used}
+                heightPct={Math.max(ratio * 100, 12)}
+                isPeak={c.log.weight_used === stats.maxWeight}
+              />
+            );
+          })}
+        </View>
+
+        <View className="flex-row flex-wrap gap-3 mt-4">
+          <Legend swatch="weight" label="Con peso" />
+          <Legend swatch="noWeight" label="Sin peso" />
+          <Legend swatch="skipped" label="No entrenó" />
+        </View>
+      </Card>
 
       <Card>
         <Text className="text-text-muted text-xs uppercase tracking-widest font-bold mb-3">
@@ -110,10 +185,16 @@ export function ExerciseHistory({ clientId, routineExerciseId }: Props) {
                   {l.sets_done ?? "?"} × {l.reps_done ?? "?"}
                 </Text>
               </View>
-              {l.weight_used != null && (
+              {l.weight_used != null ? (
                 <View className="bg-accent/10 border border-accent px-2.5 py-1 rounded-md">
                   <Text className="text-accent font-bold text-sm">
                     {l.weight_used} kg
+                  </Text>
+                </View>
+              ) : (
+                <View className="bg-surface border border-border px-2.5 py-1 rounded-md">
+                  <Text className="text-text-muted text-xs font-semibold">
+                    sin peso
                   </Text>
                 </View>
               )}
@@ -134,32 +215,68 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   );
 }
 
-function WeightChart({ logs, maxWeight }: { logs: WorkoutLog[]; maxWeight: number }) {
+type CellVariant = "weight" | "noWeight" | "skipped";
+
+function Cell({
+  dateLabel,
+  isToday,
+  variant,
+  value,
+  heightPct,
+  isPeak,
+}: {
+  dateLabel: string;
+  isToday: boolean;
+  variant: CellVariant;
+  value?: number;
+  heightPct?: number;
+  isPeak?: boolean;
+}) {
   return (
-    <View className="flex-row items-end h-32 gap-1.5">
-      {logs.map((l) => {
-        const ratio = l.weight_used != null ? l.weight_used / maxWeight : 0;
-        const heightPct = Math.max(ratio * 100, 6);
-        const isPeak = l.weight_used === maxWeight;
-        return (
-          <View key={l.id} className="flex-1 items-center justify-end h-full">
-            {l.weight_used != null && (
-              <Text className="text-text-muted text-[10px] mb-1">
-                {l.weight_used}
-              </Text>
-            )}
-            <View
-              style={{ height: `${heightPct}%` }}
-              className={`w-full rounded-t-md ${
-                isPeak ? "bg-accent" : "bg-accent/40"
-              }`}
-            />
-            <Text className="text-text-muted text-[10px] mt-1">
-              {SHORT_DATE.format(new Date(l.performed_at))}
-            </Text>
-          </View>
-        );
-      })}
+    <View className="flex-1 items-center justify-end h-full">
+      {variant === "weight" ? (
+        <>
+          <Text className="text-text-muted text-[9px] mb-1">{value}</Text>
+          <View
+            style={{ height: `${heightPct}%` }}
+            className={`w-full rounded-t-md ${isPeak ? "bg-accent" : "bg-accent/40"}`}
+          />
+        </>
+      ) : variant === "noWeight" ? (
+        // Barra hueca con borde verde: entrenó pero sin peso registrado.
+        <View
+          style={{ height: "55%" }}
+          className="w-full rounded-t-md border border-accent border-dashed"
+        />
+      ) : (
+        // Pista vacía: no hubo entrenamiento ese día.
+        <View
+          style={{ height: "8%" }}
+          className="w-full rounded-md bg-surface-2 border border-border"
+        />
+      )}
+      <Text
+        className={`text-[9px] mt-1 ${
+          isToday ? "text-accent font-bold" : "text-text-muted"
+        }`}
+      >
+        {dateLabel}
+      </Text>
+    </View>
+  );
+}
+
+function Legend({ swatch, label }: { swatch: CellVariant; label: string }) {
+  return (
+    <View className="flex-row items-center gap-1.5">
+      {swatch === "weight" ? (
+        <View className="w-3 h-3 rounded-sm bg-accent" />
+      ) : swatch === "noWeight" ? (
+        <View className="w-3 h-3 rounded-sm border border-accent border-dashed" />
+      ) : (
+        <View className="w-3 h-3 rounded-sm bg-surface-2 border border-border" />
+      )}
+      <Text className="text-text-muted text-[11px]">{label}</Text>
     </View>
   );
 }

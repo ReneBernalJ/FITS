@@ -302,6 +302,7 @@ export default function EditClientRoutine() {
       <EditRoutineExerciseModal
         visible={!!editing}
         exercise={editing}
+        clientId={id}
         onClose={() => setEditing(null)}
       />
     </SafeAreaView>

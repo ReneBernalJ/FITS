@@ -7,11 +7,13 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/hooks/useAuth";
 import { useClients } from "@/hooks/useClients";
+import { useActiveClientsTodayCount } from "@/hooks/useLogs";
 import { NewClientModal } from "@/components/admin/NewClientModal";
 
 export default function AdminDashboard() {
   const { profile, signOut } = useAuth();
   const { data: clients } = useClients();
+  const { data: activeToday, isLoading: loadingActive } = useActiveClientsTodayCount();
   const router = useRouter();
   const [showNew, setShowNew] = useState(false);
 
@@ -34,7 +36,14 @@ export default function AdminDashboard() {
           </Card>
           <Card className="flex-1">
             <Text className="text-text-muted text-xs uppercase">Activos hoy</Text>
-            <Text className="text-text-primary text-4xl font-bold mt-1">—</Text>
+            <Text className="text-text-primary text-4xl font-bold mt-1">
+              {loadingActive ? "…" : (activeToday ?? 0)}
+            </Text>
+            {!loadingActive && (clients?.length ?? 0) > 0 && (
+              <Text className="text-text-muted text-[10px] mt-1">
+                de {clients?.length} con plan
+              </Text>
+            )}
           </Card>
         </View>
 
