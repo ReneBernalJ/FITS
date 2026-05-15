@@ -63,3 +63,33 @@ export async function deleteWorkoutLog(id: string) {
   const { error } = await supabase.from("workout_logs").delete().eq("id", id);
   if (error) throw error;
 }
+
+export async function getExerciseHistory(
+  clientId: string,
+  routineExerciseId: string,
+  limit = 30,
+): Promise<WorkoutLog[]> {
+  const { data, error } = await supabase
+    .from("workout_logs")
+    .select("*")
+    .eq("client_id", clientId)
+    .eq("routine_exercise_id", routineExerciseId)
+    .order("performed_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data as WorkoutLog[]) ?? [];
+}
+
+export async function getTodayLogsForClient(
+  clientId: string,
+): Promise<WorkoutLog[]> {
+  const { start, end } = todayRange();
+  const { data, error } = await supabase
+    .from("workout_logs")
+    .select("*")
+    .eq("client_id", clientId)
+    .gte("performed_at", start)
+    .lt("performed_at", end);
+  if (error) throw error;
+  return (data as WorkoutLog[]) ?? [];
+}

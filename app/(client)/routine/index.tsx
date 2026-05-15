@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/hooks/useAuth";
 import { useActiveRoutine, useDayExercises, useRoutineDays } from "@/hooks/useRoutine";
+import { useTodayLogsForClient } from "@/hooks/useLogs";
 import { WeekdayCarousel } from "@/components/routine/WeekdayCarousel";
 import { ExerciseCard } from "@/components/routine/ExerciseCard";
 import { WEEKDAYS } from "@/types/db";
@@ -26,8 +27,16 @@ export default function RoutineHome() {
     [days, selected],
   );
   const { data: exercises, isLoading: loadingExs } = useDayExercises(day?.id);
+  const { doneIds } = useTodayLogsForClient(profile?.id);
 
   const dayLabel = WEEKDAYS.find((d) => d.id === selected)?.long ?? "";
+
+  const doneCount = useMemo(() => {
+    if (!exercises || selected !== today) return 0;
+    return exercises.filter((e) => doneIds.has(e.id)).length;
+  }, [exercises, doneIds, selected, today]);
+
+  const showProgress = selected === today && !!exercises?.length && !day?.rest_day;
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
@@ -43,11 +52,21 @@ export default function RoutineHome() {
       </View>
 
       <View className="px-6 mt-6 mb-3 flex-row items-end justify-between">
-        <Text className="text-text-primary text-xl font-bold">{dayLabel}</Text>
-        {day?.title && (
-          <Text className="text-accent text-sm font-semibold uppercase tracking-wider">
-            {day.title}
-          </Text>
+        <View className="flex-1">
+          <Text className="text-text-primary text-xl font-bold">{dayLabel}</Text>
+          {day?.title && (
+            <Text className="text-accent text-sm font-semibold uppercase tracking-wider mt-0.5">
+              {day.title}
+            </Text>
+          )}
+        </View>
+        {showProgress && (
+          <View className="bg-surface border border-border px-3 py-1.5 rounded-full">
+            <Text className="text-text-primary text-xs font-bold">
+              <Text className="text-accent">{doneCount}</Text>
+              <Text className="text-text-muted"> / {exercises!.length} hoy</Text>
+            </Text>
+          </View>
         )}
       </View>
 
@@ -75,6 +94,7 @@ export default function RoutineHome() {
           renderItem={({ item }) => (
             <ExerciseCard
               item={item}
+              done={selected === today && doneIds.has(item.id)}
               onPress={() => router.push(`/(client)/exercise/${item.id}`)}
             />
           )}

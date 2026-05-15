@@ -12,6 +12,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { VideoPlayer } from "@/components/video/VideoPlayer";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { ExerciseHistory } from "@/components/exercise/ExerciseHistory";
 
 export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -146,6 +147,13 @@ export default function ExerciseDetail() {
                 loading={markDone.isPending}
               />
             )}
+          </View>
+
+          <View className="mt-4">
+            <Text className="text-text-primary text-xl font-bold mb-3">
+              Mi progreso
+            </Text>
+            <ExerciseHistory clientId={profile?.id} routineExerciseId={id} />
           </View>
         </View>
       </ScrollView>

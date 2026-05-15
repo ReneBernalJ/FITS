@@ -29,10 +29,18 @@ cp .env.example .env
 # 4) Bucket de Storage
 #    Crea el bucket privado "exercise-videos"
 
-# 5) Crear admin (en SQL Editor, después de registrar el usuario en Auth)
+# 5) Edge Function para alta de clientes (admin crea cuenta sin perder su sesión)
+#    Requiere Supabase CLI: https://supabase.com/docs/guides/cli
+supabase login
+supabase link --project-ref <tu-project-ref>
+supabase functions deploy create-client
+#    No hace falta configurar secrets: SUPABASE_URL / SERVICE_ROLE_KEY ya vienen
+#    inyectados en el runtime de la función.
+
+# 6) Crear admin (en SQL Editor, después de registrar a Lalo en Auth)
 update profiles set role = 'admin' where id = '<uuid-de-lalo>';
 
-# 6) Correr la app
+# 7) Correr la app
 npm run start
 ```
 

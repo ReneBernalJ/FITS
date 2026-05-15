@@ -1,8 +1,11 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createWorkoutLog,
   deleteWorkoutLog,
+  getExerciseHistory,
   getTodayLog,
+  getTodayLogsForClient,
 } from "@/services/supabase/logs";
 
 export function useTodayLog(
@@ -36,8 +39,36 @@ export function useMarkExerciseDone(
       qc.invalidateQueries({
         queryKey: ["workout-log", "today", clientId, routineExerciseId],
       });
+      qc.invalidateQueries({ queryKey: ["workout-log", "today-all", clientId] });
+      qc.invalidateQueries({
+        queryKey: ["workout-log", "history", clientId, routineExerciseId],
+      });
     },
   });
+}
+
+export function useExerciseHistory(
+  clientId: string | undefined,
+  routineExerciseId: string | undefined,
+) {
+  return useQuery({
+    queryKey: ["workout-log", "history", clientId, routineExerciseId],
+    queryFn: () => getExerciseHistory(clientId!, routineExerciseId!),
+    enabled: !!clientId && !!routineExerciseId,
+  });
+}
+
+export function useTodayLogsForClient(clientId: string | undefined) {
+  const q = useQuery({
+    queryKey: ["workout-log", "today-all", clientId],
+    queryFn: () => getTodayLogsForClient(clientId!),
+    enabled: !!clientId,
+  });
+  const doneIds = useMemo(
+    () => new Set((q.data ?? []).map((l) => l.routine_exercise_id)),
+    [q.data],
+  );
+  return { ...q, doneIds };
 }
 
 export function useUnmarkExerciseDone(
@@ -50,6 +81,10 @@ export function useUnmarkExerciseDone(
     onSuccess: () => {
       qc.invalidateQueries({
         queryKey: ["workout-log", "today", clientId, routineExerciseId],
+      });
+      qc.invalidateQueries({ queryKey: ["workout-log", "today-all", clientId] });
+      qc.invalidateQueries({
+        queryKey: ["workout-log", "history", clientId, routineExerciseId],
       });
     },
   });
