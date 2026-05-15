@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { View, Text, ScrollView, Pressable, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -13,6 +14,7 @@ import { VideoPlayer } from "@/components/video/VideoPlayer";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { ExerciseHistory } from "@/components/exercise/ExerciseHistory";
+import { LogExerciseModal } from "@/components/exercise/LogExerciseModal";
 
 export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -22,16 +24,22 @@ export default function ExerciseDetail() {
   const { data: todayLog } = useTodayLog(profile?.id, id);
   const markDone = useMarkExerciseDone(profile?.id, id);
   const unmark = useUnmarkExerciseDone(profile?.id, id);
+  const [showLog, setShowLog] = useState(false);
 
   const videoSource = ex?.custom_video_url ?? ex?.exercise?.video_url ?? null;
   const done = !!todayLog;
 
-  const onMark = () => {
-    if (!ex) return;
-    markDone.mutate({
-      setsDone: ex.sets,
-      repsDone: ex.reps,
-    });
+  const onSaveLog = async (vals: {
+    setsDone: number;
+    repsDone: string;
+    weightUsed: number | null;
+  }) => {
+    try {
+      await markDone.mutateAsync(vals);
+      setShowLog(false);
+    } catch (e: any) {
+      Alert.alert("Error", e?.message ?? "No se pudo guardar el registro");
+    }
   };
 
   const onUnmark = () => {
@@ -130,20 +138,57 @@ export default function ExerciseDetail() {
 
           <View className="mt-2">
             {done ? (
-              <Pressable
-                onPress={onUnmark}
-                disabled={unmark.isPending}
-                className="bg-surface-2 border border-border rounded-2xl py-4 flex-row items-center justify-center active:opacity-80"
-              >
-                <RotateCcw color="#8A94A6" size={18} />
-                <Text className="text-text-primary font-semibold ml-2">
-                  Desmarcar
-                </Text>
-              </Pressable>
+              <View className="gap-2">
+                {todayLog && (
+                  <Card>
+                    <Text className="text-text-muted text-xs uppercase tracking-widest font-bold mb-2">
+                      Tu registro de hoy
+                    </Text>
+                    <View className="flex-row gap-4">
+                      <View className="flex-1">
+                        <Text className="text-text-muted text-[10px] uppercase">
+                          Series
+                        </Text>
+                        <Text className="text-text-primary text-xl font-bold mt-0.5">
+                          {todayLog.sets_done ?? "—"}
+                        </Text>
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-text-muted text-[10px] uppercase">
+                          Reps
+                        </Text>
+                        <Text className="text-text-primary text-xl font-bold mt-0.5">
+                          {todayLog.reps_done ?? "—"}
+                        </Text>
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-text-muted text-[10px] uppercase">
+                          Peso
+                        </Text>
+                        <Text className="text-accent text-xl font-bold mt-0.5">
+                          {todayLog.weight_used != null
+                            ? `${todayLog.weight_used} kg`
+                            : "—"}
+                        </Text>
+                      </View>
+                    </View>
+                  </Card>
+                )}
+                <Pressable
+                  onPress={onUnmark}
+                  disabled={unmark.isPending}
+                  className="bg-surface-2 border border-border rounded-2xl py-4 flex-row items-center justify-center active:opacity-80"
+                >
+                  <RotateCcw color="#8A94A6" size={18} />
+                  <Text className="text-text-primary font-semibold ml-2">
+                    Desmarcar
+                  </Text>
+                </Pressable>
+              </View>
             ) : (
               <Button
                 label="Marcar como hecho"
-                onPress={onMark}
+                onPress={() => setShowLog(true)}
                 loading={markDone.isPending}
               />
             )}
@@ -157,6 +202,18 @@ export default function ExerciseDetail() {
           </View>
         </View>
       </ScrollView>
+
+      {ex && (
+        <LogExerciseModal
+          visible={showLog}
+          onClose={() => setShowLog(false)}
+          plannedSets={ex.sets}
+          plannedReps={ex.reps}
+          plannedWeightHint={ex.weight_hint}
+          saving={markDone.isPending}
+          onSave={onSaveLog}
+        />
+      )}
     </SafeAreaView>
   );
 }

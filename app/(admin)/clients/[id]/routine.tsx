@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, Plus, Trash2, GripVertical, Save } from "lucide-react-native";
+import { ChevronLeft, Plus, Trash2, GripVertical, Save, Pencil } from "lucide-react-native";
 import DraggableFlatList, {
   ScaleDecorator,
   type RenderItemParams,
@@ -28,6 +28,7 @@ import { WeekdayCarousel } from "@/components/routine/WeekdayCarousel";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { EditRoutineExerciseModal } from "@/components/admin/EditRoutineExerciseModal";
 import { useQueryClient } from "@tanstack/react-query";
 import { WEEKDAYS, type RoutineExercise } from "@/types/db";
 import { useAuth } from "@/hooks/useAuth";
@@ -40,6 +41,7 @@ export default function EditClientRoutine() {
   const [selected, setSelected] = useState(1);
   const [newRoutineName, setNewRoutineName] = useState("");
   const [dayTitle, setDayTitle] = useState("");
+  const [editing, setEditing] = useState<RoutineExercise | null>(null);
 
   const { data: routine, isLoading } = useActiveRoutine(id);
   const { data: days } = useRoutineDays(routine?.id);
@@ -81,9 +83,24 @@ export default function EditClientRoutine() {
     updateDay.mutate({ id: day.id, patch: { rest_day: rest } });
   };
 
-  const onDelete = async (exId: string) => {
-    await deleteRoutineExercise(exId);
-    qc.invalidateQueries({ queryKey: ["routine-day", day?.id, "exercises"] });
+  const onDelete = (item: RoutineExercise) => {
+    Alert.alert(
+      "Eliminar ejercicio",
+      `¿Quitar "${item.exercise?.name ?? "este ejercicio"}" del día?`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Eliminar",
+          style: "destructive",
+          onPress: async () => {
+            await deleteRoutineExercise(item.id);
+            qc.invalidateQueries({
+              queryKey: ["routine-day", day?.id, "exercises"],
+            });
+          },
+        },
+      ],
+    );
   };
 
   const onDragEnd = ({ data }: { data: RoutineExercise[] }) => {
@@ -225,18 +242,22 @@ export default function EditClientRoutine() {
           renderItem={({ item, drag, isActive }: RenderItemParams<RoutineExercise>) => (
             <ScaleDecorator>
               <View
-                className={`flex-row items-center bg-surface border rounded-2xl px-3 py-3 ${
+                className={`flex-row items-center bg-surface border rounded-2xl pl-1 pr-1 ${
                   isActive ? "border-accent" : "border-border"
                 }`}
               >
                 <Pressable
                   onLongPress={drag}
                   delayLongPress={120}
-                  className="px-2 py-2"
+                  className="px-2 py-4"
+                  hitSlop={6}
                 >
                   <GripVertical color="#8A94A6" size={20} />
                 </Pressable>
-                <View className="flex-1">
+                <Pressable
+                  onPress={() => setEditing(item)}
+                  className="flex-1 py-3 active:opacity-70"
+                >
                   <Text className="text-text-primary font-bold" numberOfLines={1}>
                     {item.exercise?.name}
                   </Text>
@@ -244,10 +265,23 @@ export default function EditClientRoutine() {
                     {item.sets} × {item.reps}
                     {item.rest_seconds ? ` • ${item.rest_seconds}s desc.` : ""}
                   </Text>
-                </View>
+                  {item.weight_hint && (
+                    <Text className="text-text-muted text-xs mt-0.5">
+                      {item.weight_hint}
+                    </Text>
+                  )}
+                </Pressable>
                 <Pressable
-                  onPress={() => onDelete(item.id)}
+                  onPress={() => setEditing(item)}
                   className="w-10 h-10 items-center justify-center"
+                  hitSlop={4}
+                >
+                  <Pencil color="#8A94A6" size={18} />
+                </Pressable>
+                <Pressable
+                  onPress={() => onDelete(item)}
+                  className="w-10 h-10 items-center justify-center"
+                  hitSlop={4}
                 >
                   <Trash2 color="#FF3D71" size={20} />
                 </Pressable>
@@ -264,6 +298,12 @@ export default function EditClientRoutine() {
           </Card>
         </View>
       )}
+
+      <EditRoutineExerciseModal
+        visible={!!editing}
+        exercise={editing}
+        onClose={() => setEditing(null)}
+      />
     </SafeAreaView>
   );
 }
