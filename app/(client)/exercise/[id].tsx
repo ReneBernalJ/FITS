@@ -1,27 +1,65 @@
-import { View, Text, ScrollView, Pressable } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { ChevronLeft, Check, RotateCcw } from "lucide-react-native";
 import { useRoutineExercise } from "@/hooks/useRoutine";
+import {
+  useMarkExerciseDone,
+  useTodayLog,
+  useUnmarkExerciseDone,
+} from "@/hooks/useLogs";
+import { useAuth } from "@/hooks/useAuth";
 import { VideoPlayer } from "@/components/video/VideoPlayer";
 import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
 
 export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { profile } = useAuth();
   const { data: ex } = useRoutineExercise(id);
+  const { data: todayLog } = useTodayLog(profile?.id, id);
+  const markDone = useMarkExerciseDone(profile?.id, id);
+  const unmark = useUnmarkExerciseDone(profile?.id, id);
 
   const videoSource = ex?.custom_video_url ?? ex?.exercise?.video_url ?? null;
+  const done = !!todayLog;
+
+  const onMark = () => {
+    if (!ex) return;
+    markDone.mutate({
+      setsDone: ex.sets,
+      repsDone: ex.reps,
+    });
+  };
+
+  const onUnmark = () => {
+    if (!todayLog) return;
+    Alert.alert("Desmarcar", "¿Quitar el registro de hoy?", [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Desmarcar",
+        style: "destructive",
+        onPress: () => unmark.mutate(todayLog.id),
+      },
+    ]);
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["top"]}>
-      <View className="flex-row items-center px-4 py-2">
+      <View className="flex-row items-center justify-between px-4 py-2">
         <Pressable
           onPress={() => router.back()}
           className="w-10 h-10 rounded-full bg-surface items-center justify-center"
         >
           <ChevronLeft color="#F5F7FA" size={22} />
         </Pressable>
+        {done && (
+          <View className="flex-row items-center bg-accent/15 border border-accent px-3 py-1.5 rounded-full">
+            <Check color="#00E676" size={14} />
+            <Text className="text-accent text-xs font-bold ml-1.5">Hecho hoy</Text>
+          </View>
+        )}
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
@@ -88,6 +126,27 @@ export default function ExerciseDetail() {
               <Text className="text-text-primary leading-6">{ex.exercise.description}</Text>
             </Card>
           )}
+
+          <View className="mt-2">
+            {done ? (
+              <Pressable
+                onPress={onUnmark}
+                disabled={unmark.isPending}
+                className="bg-surface-2 border border-border rounded-2xl py-4 flex-row items-center justify-center active:opacity-80"
+              >
+                <RotateCcw color="#8A94A6" size={18} />
+                <Text className="text-text-primary font-semibold ml-2">
+                  Desmarcar
+                </Text>
+              </Pressable>
+            ) : (
+              <Button
+                label="Marcar como hecho"
+                onPress={onMark}
+                loading={markDone.isPending}
+              />
+            )}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>

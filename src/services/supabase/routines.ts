@@ -60,3 +60,74 @@ export async function deleteRoutineExercise(id: string) {
   const { error } = await supabase.from("routine_exercises").delete().eq("id", id);
   if (error) throw error;
 }
+
+// ─── Creación / edición de rutina completa ────────────────────────────
+
+export async function createRoutineWithDays(opts: {
+  clientId: string;
+  name: string;
+  createdBy: string;
+}): Promise<Routine> {
+  // Desactivar rutinas previas para que solo haya una activa.
+  await supabase
+    .from("routines")
+    .update({ active: false })
+    .eq("client_id", opts.clientId)
+    .eq("active", true);
+
+  const { data: routine, error } = await supabase
+    .from("routines")
+    .insert({
+      client_id: opts.clientId,
+      name: opts.name,
+      active: true,
+      created_by: opts.createdBy,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+
+  // Crear los 7 días (todos vacíos, no rest_day por defecto).
+  const days = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+    routine_id: routine.id,
+    weekday,
+    rest_day: false,
+  }));
+  const { error: daysErr } = await supabase.from("routine_days").insert(days);
+  if (daysErr) throw daysErr;
+
+  return routine;
+}
+
+export async function updateRoutineDay(
+  id: string,
+  patch: Partial<Pick<RoutineDay, "title" | "rest_day">>,
+) {
+  const { data, error } = await supabase
+    .from("routine_days")
+    .update(patch)
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteRoutine(id: string) {
+  const { error } = await supabase.from("routines").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function reorderRoutineExercises(
+  ordered: { id: string; order_index: number }[],
+) {
+  // Supabase no tiene tx multi-statement por REST; hacemos updates en paralelo.
+  await Promise.all(
+    ordered.map((o) =>
+      supabase
+        .from("routine_exercises")
+        .update({ order_index: o.order_index })
+        .eq("id", o.id),
+    ),
+  );
+}

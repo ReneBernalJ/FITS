@@ -70,7 +70,11 @@ export default function NewExerciseAssignment() {
         });
       }
 
-      // 3. Asignar al día.
+      // 3. Asignar al día. Calcula el siguiente order_index para que aparezca al final.
+      const { count } = await supabase
+        .from("routine_exercises")
+        .select("*", { count: "exact", head: true })
+        .eq("routine_day_id", routineDayId);
       await upsertRoutineExercise({
         routine_day_id: routineDayId,
         exercise_id: exercise.id,
@@ -80,7 +84,7 @@ export default function NewExerciseAssignment() {
         weight_hint: weightHint || null,
         notes: notes || null,
         custom_video_url: customPath,
-        order_index: 0,
+        order_index: count ?? 0,
       });
 
       router.back();
