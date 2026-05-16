@@ -4,9 +4,12 @@ import {
   createWorkoutLog,
   deleteWorkoutLog,
   getActiveClientsTodayCount,
+  getClientLoggedExercises,
+  getClientStats,
   getExerciseHistory,
   getTodayLog,
   getTodayLogsForClient,
+  isLogPR,
 } from "@/services/supabase/logs";
 
 export function useTodayLog(
@@ -44,6 +47,13 @@ export function useMarkExerciseDone(
       qc.invalidateQueries({
         queryKey: ["workout-log", "history", clientId, routineExerciseId],
       });
+      qc.invalidateQueries({ queryKey: ["workout-log", "stats", clientId] });
+      qc.invalidateQueries({
+        queryKey: ["workout-log", "logged-exercises", clientId],
+      });
+      qc.invalidateQueries({
+        queryKey: ["workout-log", "pr", clientId, routineExerciseId],
+      });
     },
   });
 }
@@ -65,6 +75,34 @@ export function useActiveClientsTodayCount() {
     queryFn: getActiveClientsTodayCount,
     // Refresca cada vez que se vuelve a la pantalla.
     staleTime: 60 * 1000,
+  });
+}
+
+export function useClientLoggedExercises(clientId: string | undefined) {
+  return useQuery({
+    queryKey: ["workout-log", "logged-exercises", clientId],
+    queryFn: () => getClientLoggedExercises(clientId!),
+    enabled: !!clientId,
+  });
+}
+
+export function useClientStats(clientId: string | undefined) {
+  return useQuery({
+    queryKey: ["workout-log", "stats", clientId],
+    queryFn: () => getClientStats(clientId!),
+    enabled: !!clientId,
+  });
+}
+
+export function useIsLogPR(
+  clientId: string | undefined,
+  routineExerciseId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ["workout-log", "pr", clientId, routineExerciseId],
+    queryFn: () => isLogPR(clientId!, routineExerciseId!),
+    enabled: !!clientId && !!routineExerciseId && enabled,
   });
 }
 
@@ -95,6 +133,13 @@ export function useUnmarkExerciseDone(
       qc.invalidateQueries({ queryKey: ["workout-log", "today-all", clientId] });
       qc.invalidateQueries({
         queryKey: ["workout-log", "history", clientId, routineExerciseId],
+      });
+      qc.invalidateQueries({ queryKey: ["workout-log", "stats", clientId] });
+      qc.invalidateQueries({
+        queryKey: ["workout-log", "logged-exercises", clientId],
+      });
+      qc.invalidateQueries({
+        queryKey: ["workout-log", "pr", clientId, routineExerciseId],
       });
     },
   });

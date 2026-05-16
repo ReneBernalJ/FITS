@@ -26,7 +26,13 @@
     },
     "plugins": [
       "expo-router",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "color": "#00E676"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

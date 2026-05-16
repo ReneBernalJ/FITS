@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, Video } from "lucide-react-native";
+import { ChevronLeft, Video, ChevronRight } from "lucide-react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -17,6 +17,8 @@ import { Card } from "@/components/ui/Card";
 import { supabase } from "@/services/supabase/client";
 import { uploadExerciseVideo } from "@/services/supabase/storage";
 import { upsertRoutineExercise } from "@/services/supabase/routines";
+import { ExercisePicker } from "@/components/admin/ExercisePicker";
+import type { Exercise } from "@/types/db";
 
 export default function NewExerciseAssignment() {
   const router = useRouter();
@@ -25,8 +27,8 @@ export default function NewExerciseAssignment() {
     clientId?: string;
   }>();
 
-  const [name, setName] = useState("");
-  const [muscleGroup, setMuscleGroup] = useState("");
+  const [picked, setPicked] = useState<Exercise | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [sets, setSets] = useState("4");
   const [reps, setReps] = useState("10-12");
   const [rest, setRest] = useState("60");
@@ -46,38 +48,31 @@ export default function NewExerciseAssignment() {
   };
 
   const onSave = async () => {
-    if (!name || !routineDayId || !clientId) {
-      Alert.alert("Faltan datos", "Nombre del ejercicio es obligatorio.");
+    if (!picked) {
+      Alert.alert("Elige un ejercicio", "Selecciona uno del catálogo primero.");
+      return;
+    }
+    if (!routineDayId || !clientId) {
+      Alert.alert("Error", "Faltan parámetros de la rutina.");
       return;
     }
     setSaving(true);
     try {
-      // 1. Crear/buscar el ejercicio en el catálogo.
-      const { data: exercise, error: exErr } = await supabase
-        .from("exercises")
-        .insert({ name, muscle_group: muscleGroup || null })
-        .select()
-        .single();
-      if (exErr) throw exErr;
-
-      // 2. Subir video personalizado si hay.
       let customPath: string | null = null;
       if (videoUri) {
         customPath = await uploadExerciseVideo({
           clientId,
-          exerciseId: exercise.id,
+          exerciseId: picked.id,
           fileUri: videoUri,
         });
       }
-
-      // 3. Asignar al día. Calcula el siguiente order_index para que aparezca al final.
       const { count } = await supabase
         .from("routine_exercises")
         .select("*", { count: "exact", head: true })
         .eq("routine_day_id", routineDayId);
       await upsertRoutineExercise({
         routine_day_id: routineDayId,
-        exercise_id: exercise.id,
+        exercise_id: picked.id,
         sets: parseInt(sets, 10) || 0,
         reps,
         rest_seconds: rest ? parseInt(rest, 10) : null,
@@ -86,7 +81,6 @@ export default function NewExerciseAssignment() {
         custom_video_url: customPath,
         order_index: count ?? 0,
       });
-
       router.back();
     } catch (e: any) {
       Alert.alert("Error", e?.message ?? "No se pudo guardar");
@@ -104,12 +98,37 @@ export default function NewExerciseAssignment() {
         >
           <ChevronLeft color="#F5F7FA" size={22} />
         </Pressable>
-        <Text className="text-text-primary text-lg font-bold ml-2">Nuevo ejercicio</Text>
+        <Text className="text-text-primary text-lg font-bold ml-2">Asignar ejercicio</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 24, gap: 14 }}>
-        <Input label="Nombre" value={name} onChangeText={setName} placeholder="Press inclinado con mancuernas" />
-        <Input label="Grupo muscular" value={muscleGroup} onChangeText={setMuscleGroup} placeholder="Pecho" />
+        <Pressable onPress={() => setPickerOpen(true)} className="active:opacity-80">
+          <Card className="flex-row items-center">
+            <View className="flex-1">
+              <Text className="text-text-muted text-xs uppercase tracking-widest font-bold">
+                Ejercicio
+              </Text>
+              {picked ? (
+                <>
+                  <Text className="text-text-primary text-lg font-bold mt-1" numberOfLines={1}>
+                    {picked.name}
+                  </Text>
+                  {picked.muscle_group && (
+                    <Text className="text-accent text-xs uppercase tracking-wider mt-0.5">
+                      {picked.muscle_group}
+                    </Text>
+                  )}
+                </>
+              ) : (
+                <Text className="text-text-muted text-base mt-1">
+                  Toca para elegir del catálogo
+                </Text>
+              )}
+            </View>
+            <ChevronRight color="#8A94A6" size={20} />
+          </Card>
+        </Pressable>
+
         <View className="flex-row gap-3">
           <View className="flex-1">
             <Input label="Series" value={sets} onChangeText={setSets} keyboardType="number-pad" />
@@ -121,23 +140,25 @@ export default function NewExerciseAssignment() {
             <Input label="Desc. (s)" value={rest} onChangeText={setRest} keyboardType="number-pad" />
           </View>
         </View>
-        <Input label="Peso sugerido" value={weightHint} onChangeText={setWeightHint} placeholder="60% RM" />
+        <Input
+          label="Peso sugerido"
+          value={weightHint}
+          onChangeText={setWeightHint}
+          placeholder="60% RM o 20 kg"
+        />
         <Input label="Notas" value={notes} onChangeText={setNotes} multiline />
 
-        <Pressable
-          onPress={pickVideo}
-          className="active:opacity-80"
-        >
+        <Pressable onPress={pickVideo} className="active:opacity-80">
           <Card className="flex-row items-center gap-3">
             <View className="w-12 h-12 rounded-xl bg-accent/10 items-center justify-center">
               <Video color="#00E676" size={22} />
             </View>
             <View className="flex-1">
               <Text className="text-text-primary font-bold">
-                {videoUri ? "Video seleccionado" : "Subir video del ejercicio"}
+                {videoUri ? "Video seleccionado" : "Subir video personalizado"}
               </Text>
               <Text className="text-text-muted text-xs mt-0.5" numberOfLines={1}>
-                {videoUri ?? "Toca para elegir un archivo de tu galería"}
+                {videoUri ?? "Opcional — usa el video genérico del catálogo si lo dejas vacío"}
               </Text>
             </View>
           </Card>
@@ -147,9 +168,18 @@ export default function NewExerciseAssignment() {
         {saving ? (
           <ActivityIndicator color="#00E676" />
         ) : (
-          <Button label="Guardar" onPress={onSave} />
+          <Button label="Asignar al día" onPress={onSave} disabled={!picked} />
         )}
       </ScrollView>
+
+      <ExercisePicker
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onPick={(ex) => {
+          setPicked(ex);
+          setPickerOpen(false);
+        }}
+      />
     </SafeAreaView>
   );
 }

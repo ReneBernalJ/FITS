@@ -1,7 +1,7 @@
 import { View, Text, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, Dumbbell, Salad } from "lucide-react-native";
+import { ChevronLeft, Dumbbell, Salad, LineChart } from "lucide-react-native";
 import { useClient } from "@/hooks/useClients";
 import { Card } from "@/components/ui/Card";
 
@@ -65,6 +65,23 @@ export default function ClientDetail() {
               <Text className="text-text-primary font-bold text-base">Dieta</Text>
               <Text className="text-text-muted text-xs">
                 Editar plan de alimentación y macros
+              </Text>
+            </View>
+          </Card>
+        </Pressable>
+
+        <Pressable
+          onPress={() => router.push(`/(admin)/clients/${id}/progress`)}
+          className="active:opacity-80"
+        >
+          <Card className="flex-row items-center gap-4">
+            <View className="w-12 h-12 rounded-xl bg-accent/10 items-center justify-center">
+              <LineChart color="#00E676" size={24} />
+            </View>
+            <View className="flex-1">
+              <Text className="text-text-primary font-bold text-base">Progreso</Text>
+              <Text className="text-text-muted text-xs">
+                Streak, PRs y evolución de cada ejercicio
               </Text>
             </View>
           </Card>

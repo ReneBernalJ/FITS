@@ -2,9 +2,10 @@ import { useState } from "react";
 import { View, Text, ScrollView, Pressable, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, Check, RotateCcw } from "lucide-react-native";
+import { ChevronLeft, Check, RotateCcw, Trophy } from "lucide-react-native";
 import { useRoutineExercise } from "@/hooks/useRoutine";
 import {
+  useIsLogPR,
   useMarkExerciseDone,
   useTodayLog,
   useUnmarkExerciseDone,
@@ -28,6 +29,12 @@ export default function ExerciseDetail() {
 
   const videoSource = ex?.custom_video_url ?? ex?.exercise?.video_url ?? null;
   const done = !!todayLog;
+  const { data: prCheck } = useIsLogPR(
+    profile?.id,
+    id,
+    done && todayLog?.weight_used != null,
+  );
+  const isPR = !!prCheck?.isPR;
 
   const onSaveLog = async (vals: {
     setsDone: number;
@@ -63,12 +70,20 @@ export default function ExerciseDetail() {
         >
           <ChevronLeft color="#F5F7FA" size={22} />
         </Pressable>
-        {done && (
-          <View className="flex-row items-center bg-accent/15 border border-accent px-3 py-1.5 rounded-full">
-            <Check color="#00E676" size={14} />
-            <Text className="text-accent text-xs font-bold ml-1.5">Hecho hoy</Text>
-          </View>
-        )}
+        <View className="flex-row items-center gap-2">
+          {isPR && (
+            <View className="flex-row items-center bg-accent-alt/15 border border-accent-alt px-3 py-1.5 rounded-full">
+              <Trophy color="#FF3D71" size={14} />
+              <Text className="text-accent-alt text-xs font-bold ml-1.5">PR</Text>
+            </View>
+          )}
+          {done && (
+            <View className="flex-row items-center bg-accent/15 border border-accent px-3 py-1.5 rounded-full">
+              <Check color="#00E676" size={14} />
+              <Text className="text-accent text-xs font-bold ml-1.5">Hecho hoy</Text>
+            </View>
+          )}
+        </View>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>

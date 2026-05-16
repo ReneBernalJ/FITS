@@ -44,6 +44,19 @@ update profiles set role = 'admin' where id = '<uuid-de-lalo>';
 npm run start
 ```
 
+## Notificaciones push (recordatorios diarios)
+
+El cliente puede activar un recordatorio diario desde su perfil. Funciona como
+**notificación local programada** (no necesita servidor). Permisos se piden la
+primera vez que se activa. En iOS funciona dentro de Expo Go; en Android Expo
+Go las notificaciones programadas son limitadas, así que para producción usa
+un **development build / EAS build**:
+
+```bash
+npx expo install expo-notifications
+eas build --profile development --platform android
+```
+
 ## Estructura
 
 ```
